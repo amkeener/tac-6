@@ -4,24 +4,50 @@
 # ///
 
 """
-GitHub Operations Module - AI Developer Workflow (ADW)
+DEPRECATED: GitHub Operations Module - AI Developer Workflow (ADW)
 
-This module contains all GitHub-related operations including:
+This module is deprecated for local-only ADW operation.
+Use LocalIssue and output.log_message() instead.
+
+The code is preserved for reference and potential future GitHub integration.
+
+Original functionality:
 - Issue fetching and manipulation
 - Comment posting
 - Repository path extraction
 - Issue status management
+
+STILL USEFUL (not deprecated):
+- get_repo_url() - for branch naming
+- extract_repo_path() - for local reference
+- ADW_BOT_IDENTIFIER - for format compatibility
 """
 
 import subprocess
 import sys
 import os
 import json
+import warnings
+import functools
 from typing import Dict, List, Optional
 from .data_types import GitHubIssue, GitHubIssueListItem, GitHubComment
 
 # Bot identifier to prevent webhook loops and filter bot comments
 ADW_BOT_IDENTIFIER = "[ADW-BOT]"
+
+
+def _deprecated(func):
+    """Decorator to mark functions as deprecated for local-only mode."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        warnings.warn(
+            f"{func.__name__}() is deprecated in local-only mode. "
+            f"Use LocalIssue and output.log_message() instead.",
+            DeprecationWarning,
+            stacklevel=2
+        )
+        return func(*args, **kwargs)
+    return wrapper
 
 
 def get_github_env() -> Optional[dict]:
@@ -76,6 +102,7 @@ def extract_repo_path(github_url: str) -> str:
     return github_url.replace("https://github.com/", "").replace(".git", "")
 
 
+@_deprecated
 def fetch_issue(issue_number: str, repo_path: str) -> GitHubIssue:
     """Fetch GitHub issue using gh CLI and return typed model."""
     # Use JSON output for structured data
@@ -123,6 +150,7 @@ def fetch_issue(issue_number: str, repo_path: str) -> GitHubIssue:
         sys.exit(1)
 
 
+@_deprecated
 def make_issue_comment(issue_id: str, comment: str) -> None:
     """Post a comment to a GitHub issue using gh CLI."""
     # Get repo information from git remote
@@ -157,6 +185,7 @@ def make_issue_comment(issue_id: str, comment: str) -> None:
         raise
 
 
+@_deprecated
 def mark_issue_in_progress(issue_id: str) -> None:
     """Mark issue as in progress by adding label and comment."""
     # Get repo information from git remote
@@ -202,6 +231,7 @@ def mark_issue_in_progress(issue_id: str) -> None:
         print(f"Assigned issue #{issue_id} to self")
 
 
+@_deprecated
 def fetch_open_issues(repo_path: str) -> List[GitHubIssueListItem]:
     """Fetch all open issues from the GitHub repository."""
     try:
@@ -240,6 +270,7 @@ def fetch_open_issues(repo_path: str) -> List[GitHubIssueListItem]:
         return []
 
 
+@_deprecated
 def fetch_issue_comments(repo_path: str, issue_number: int) -> List[Dict]:
     """Fetch all comments for a specific issue."""
     try:
@@ -283,6 +314,7 @@ def fetch_issue_comments(repo_path: str, issue_number: int) -> List[Dict]:
         return []
 
 
+@_deprecated
 def find_keyword_from_comment(keyword: str, issue: GitHubIssue) -> Optional[GitHubComment]:
     """Find the latest comment containing a specific keyword.
     

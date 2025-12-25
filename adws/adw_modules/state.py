@@ -33,8 +33,11 @@ class ADWState:
 
     def update(self, **kwargs):
         """Update state with new key-value pairs."""
-        # Filter to only our core fields
-        core_fields = {"adw_id", "issue_number", "branch_name", "plan_file", "issue_class"}
+        # Filter to only our core fields (including local-only mode fields)
+        core_fields = {
+            "adw_id", "issue_number", "branch_name", "plan_file", "issue_class",
+            "description", "title"  # Local-only mode fields
+        }
         for key, value in kwargs.items():
             if key in core_fields:
                 self.data[key] = value
@@ -62,6 +65,9 @@ class ADWState:
             branch_name=self.data.get("branch_name"),
             plan_file=self.data.get("plan_file"),
             issue_class=self.data.get("issue_class"),
+            # Local-only mode fields
+            description=self.data.get("description"),
+            title=self.data.get("title"),
         )
 
         # Save as JSON
@@ -130,12 +136,15 @@ class ADWState:
 
     def to_stdout(self):
         """Write state to stdout as JSON (for piping to next script)."""
-        # Only output core fields
+        # Only output core fields (including local-only mode fields)
         output_data = {
             "adw_id": self.data.get("adw_id"),
             "issue_number": self.data.get("issue_number"),
             "branch_name": self.data.get("branch_name"),
             "plan_file": self.data.get("plan_file"),
             "issue_class": self.data.get("issue_class"),
+            # Local-only mode fields
+            "description": self.data.get("description"),
+            "title": self.data.get("title"),
         }
         print(json.dumps(output_data, indent=2))

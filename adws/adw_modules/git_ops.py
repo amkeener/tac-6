@@ -1,6 +1,7 @@
 """Git operations for ADW composable architecture.
 
-Provides centralized git operations that build on top of github.py module.
+Provides centralized git operations for local-only ADW operation.
+Push and PR operations are disabled in local-only mode.
 """
 
 import subprocess
@@ -8,8 +9,11 @@ import json
 import logging
 from typing import Optional, Tuple
 
-# Import GitHub functions from existing module
-from adw_modules.github import get_repo_url, extract_repo_path, make_issue_comment
+# Import GitHub functions from existing module (some still useful locally)
+from adw_modules.github import get_repo_url, extract_repo_path
+
+# Local-only mode flag
+LOCAL_ONLY_MODE = True
 
 
 def get_current_branch() -> str:
@@ -22,7 +26,13 @@ def get_current_branch() -> str:
 
 
 def push_branch(branch_name: str) -> Tuple[bool, Optional[str]]:
-    """Push current branch to remote. Returns (success, error_message)."""
+    """Push current branch to remote. Returns (success, error_message).
+
+    NOTE: Disabled in local-only mode. Returns success without pushing.
+    """
+    if LOCAL_ONLY_MODE:
+        return True, "Push disabled in local-only mode"
+
     result = subprocess.run(
         ["git", "push", "-u", "origin", branch_name],
         capture_output=True, text=True
@@ -33,14 +43,20 @@ def push_branch(branch_name: str) -> Tuple[bool, Optional[str]]:
 
 
 def check_pr_exists(branch_name: str) -> Optional[str]:
-    """Check if PR exists for branch. Returns PR URL if exists."""
+    """Check if PR exists for branch. Returns PR URL if exists.
+
+    NOTE: Disabled in local-only mode. Always returns None.
+    """
+    if LOCAL_ONLY_MODE:
+        return None
+
     # Use github.py functions to get repo info
     try:
         repo_url = get_repo_url()
         repo_path = extract_repo_path(repo_url)
     except Exception as e:
         return None
-    
+
     result = subprocess.run(
         ["gh", "pr", "list", "--repo", repo_path, "--head", branch_name, "--json", "url"],
         capture_output=True, text=True
@@ -97,7 +113,14 @@ def commit_changes(message: str) -> Tuple[bool, Optional[str]]:
 
 
 def finalize_git_operations(state: 'ADWState', logger: logging.Logger) -> None:
-    """Standard git finalization: push branch and create/update PR."""
+    """Git finalization for local-only mode: commit only, no push/PR.
+
+    In local-only mode, this function:
+    1. Verifies the branch exists
+    2. Logs the final state
+    3. Does NOT push to remote
+    4. Does NOT create/update PR
+    """
     branch_name = state.get("branch_name")
     if not branch_name:
         # Fallback: use current git branch if not main
@@ -108,28 +131,30 @@ def finalize_git_operations(state: 'ADWState', logger: logging.Logger) -> None:
         else:
             logger.error("No branch name in state and current branch is main, skipping git operations")
             return
-    
+
+    if LOCAL_ONLY_MODE:
+        # Local-only mode: just log info, no push/PR
+        logger.info(f"Local git operations complete on branch: {branch_name}")
+        logger.info("Push and PR creation disabled in local-only mode")
+        logger.info(f"To push manually: git push -u origin {branch_name}")
+        return
+
+    # Original GitHub-integrated behavior (kept for reference, not executed in local mode)
     # Always push
     success, error = push_branch(branch_name)
     if not success:
         logger.error(f"Failed to push branch: {error}")
         return
-    
+
     logger.info(f"Pushed branch: {branch_name}")
-    
+
     # Handle PR
     pr_url = check_pr_exists(branch_name)
     issue_number = state.get("issue_number")
     adw_id = state.get("adw_id")
-    
+
     if pr_url:
         logger.info(f"Found existing PR: {pr_url}")
-        # Post PR link for easy reference
-        if issue_number and adw_id:
-            make_issue_comment(
-                issue_number,
-                f"{adw_id}_ops: ✅ Pull request: {pr_url}"
-            )
     else:
         # Create new PR - fetch issue data first
         if issue_number:
@@ -138,7 +163,7 @@ def finalize_git_operations(state: 'ADWState', logger: logging.Logger) -> None:
                 repo_path = extract_repo_path(repo_url)
                 from adw_modules.github import fetch_issue
                 issue = fetch_issue(issue_number, repo_path)
-                
+
                 from adw_modules.workflow_ops import create_pull_request
                 pr_url, error = create_pull_request(branch_name, issue, state, logger)
             except Exception as e:
@@ -146,14 +171,8 @@ def finalize_git_operations(state: 'ADWState', logger: logging.Logger) -> None:
                 pr_url, error = None, str(e)
         else:
             pr_url, error = None, "No issue number in state"
-        
+
         if pr_url:
             logger.info(f"Created PR: {pr_url}")
-            # Post new PR link
-            if issue_number and adw_id:
-                make_issue_comment(
-                    issue_number,
-                    f"{adw_id}_ops: ✅ Pull request created: {pr_url}"
-                )
         else:
             logger.error(f"Failed to create PR: {error}")

@@ -1,4 +1,7 @@
-"""Shared AI Developer Workflow (ADW) operations."""
+"""Shared AI Developer Workflow (ADW) operations.
+
+Updated for local-only mode - accepts both GitHubIssue and LocalIssue.
+"""
 
 import glob
 import json
@@ -6,10 +9,11 @@ import logging
 import os
 import subprocess
 import re
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Union
 from adw_modules.data_types import (
     AgentTemplateRequest,
     GitHubIssue,
+    LocalIssue,
     AgentPromptResponse,
     IssueClassSlashCommand,
 )
@@ -17,6 +21,12 @@ from adw_modules.agent import execute_template
 from adw_modules.github import get_repo_url, extract_repo_path, ADW_BOT_IDENTIFIER
 from adw_modules.state import ADWState
 from adw_modules.utils import parse_json
+
+# Type alias for issue types (GitHub or Local)
+IssueType = Union[GitHubIssue, LocalIssue]
+
+# Local-only mode flag
+LOCAL_ONLY_MODE = True
 
 
 # Agent name constants
@@ -96,7 +106,7 @@ def extract_adw_info(
 
 
 def classify_issue(
-    issue: GitHubIssue, adw_id: str, logger: logging.Logger
+    issue: IssueType, adw_id: str, logger: logging.Logger
 ) -> Tuple[Optional[IssueClassSlashCommand], Optional[str]]:
     """Classify GitHub issue and return appropriate slash command.
     Returns (command, error_message) tuple."""
@@ -147,7 +157,7 @@ def classify_issue(
 
 
 def build_plan(
-    issue: GitHubIssue, command: str, adw_id: str, logger: logging.Logger
+    issue: IssueType, command: str, adw_id: str, logger: logging.Logger
 ) -> AgentPromptResponse:
     """Build implementation plan for the issue using the specified command."""
     # Use minimal payload like classify_issue does
@@ -203,7 +213,7 @@ def implement_plan(
 
 
 def generate_branch_name(
-    issue: GitHubIssue,
+    issue: IssueType,
     issue_class: IssueClassSlashCommand,
     adw_id: str,
     logger: logging.Logger,
@@ -237,7 +247,7 @@ def generate_branch_name(
 
 def create_commit(
     agent_name: str,
-    issue: GitHubIssue,
+    issue: IssueType,
     issue_class: IssueClassSlashCommand,
     adw_id: str,
     logger: logging.Logger,
@@ -274,12 +284,18 @@ def create_commit(
 
 def create_pull_request(
     branch_name: str,
-    issue: Optional[GitHubIssue],
+    issue: Optional[IssueType],
     state: ADWState,
     logger: logging.Logger,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Create a pull request for the implemented changes.
-    Returns (pr_url, error_message) tuple."""
+    Returns (pr_url, error_message) tuple.
+
+    NOTE: Disabled in local-only mode. Returns (None, "Disabled").
+    """
+    if LOCAL_ONLY_MODE:
+        logger.info("PR creation disabled in local-only mode")
+        return None, "PR creation disabled in local-only mode"
 
     # Get plan file from state (may be None for test runs)
     plan_file = state.get("plan_file") or "No plan file (test run)"
@@ -459,7 +475,7 @@ def find_plan_for_issue(
 
 
 def create_or_find_branch(
-    issue_number: str, issue: GitHubIssue, state: ADWState, logger: logging.Logger
+    issue_number: str, issue: IssueType, state: ADWState, logger: logging.Logger
 ) -> Tuple[str, Optional[str]]:
     """Create or find a branch for the given issue.
 

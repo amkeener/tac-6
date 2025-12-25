@@ -4,9 +4,13 @@
 # ///
 
 """
-ADW Plan, Build & Document - AI Developer Workflow for development with documentation
+ADW Plan, Build & Document - AI Developer Workflow with documentation (Local-Only Mode)
 
-Usage: uv run adw_plan_build_document.py <issue-number> [adw-id]
+Usage:
+  uv run adw_plan_build_document.py "<description>" [adw-id]
+
+Example:
+  uv run adw_plan_build_document.py "Add dark mode toggle to settings page"
 
 This script runs:
 1. adw_plan.py - Planning phase
@@ -17,7 +21,7 @@ Note: This workflow skips both testing and review phases. Documentation will be
 generated based on the implementation and specification only, without test results
 or review artifacts (screenshots).
 
-The scripts are chained together via persistent state (adw_state.json).
+All operations are local only (no push, no PR).
 """
 
 import subprocess
@@ -26,13 +30,16 @@ import os
 
 # Add the parent directory to Python path to import modules
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from adw_modules.workflow_ops import ensure_adw_id
+from adw_modules.utils import make_adw_id
 
 
 def main():
     """Main entry point."""
     if len(sys.argv) < 2:
-        print("Usage: uv run adw_plan_build_document.py <issue-number> [adw-id]")
+        print('Usage: uv run adw_plan_build_document.py "<description>" [adw-id]')
+        print("")
+        print("Example:")
+        print('  uv run adw_plan_build_document.py "Add dark mode toggle to settings page"')
         print("\nThis workflow runs:")
         print("  1. Plan")
         print("  2. Build")
@@ -40,37 +47,35 @@ def main():
         print("\nWarning: Documentation quality may be limited without review artifacts")
         sys.exit(1)
 
-    issue_number = sys.argv[1]
-    adw_id = sys.argv[2] if len(sys.argv) > 2 else None
+    description = sys.argv[1]
+    adw_id = sys.argv[2] if len(sys.argv) > 2 else make_adw_id()
 
-    # Ensure ADW ID exists with initialized state
-    adw_id = ensure_adw_id(issue_number, adw_id)
-    print(f"Using ADW ID: {adw_id}")
+    print(f"ADW ID: {adw_id}")
+    print(f"Description: {description}")
 
     # Get the directory where this script is located
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # Run plan with the ADW ID
+    # Run plan with description
     plan_cmd = [
         "uv",
         "run",
         os.path.join(script_dir, "adw_plan.py"),
-        issue_number,
+        description,
         adw_id,
     ]
     print(f"\n=== PLAN PHASE ===")
-    print(f"Running: {' '.join(plan_cmd)}")
+    print(f"Running: adw_plan.py \"<description>\" {adw_id}")
     plan = subprocess.run(plan_cmd)
     if plan.returncode != 0:
         print("Plan phase failed")
         sys.exit(1)
 
-    # Run build with the ADW ID
+    # Run build with ADW ID only
     build_cmd = [
         "uv",
         "run",
         os.path.join(script_dir, "adw_build.py"),
-        issue_number,
         adw_id,
     ]
     print(f"\n=== BUILD PHASE ===")
@@ -80,12 +85,11 @@ def main():
         print("Build phase failed")
         sys.exit(1)
 
-    # Run document with the ADW ID
+    # Run document with ADW ID only
     document_cmd = [
         "uv",
         "run",
         os.path.join(script_dir, "adw_document.py"),
-        issue_number,
         adw_id,
     ]
     print(f"\n=== DOCUMENT PHASE ===")
@@ -99,10 +103,12 @@ def main():
         print("Consider running adw_sdlc.py for complete documentation with visuals")
         sys.exit(1)
 
-    print(f"\n✅ Plan-Build-Document workflow finished successfully for issue #{issue_number}")
+    print(f"\n{'='*60}")
+    print(f"Plan-Build-Document workflow finished successfully")
     print(f"ADW ID: {adw_id}")
     print("\nNote: Documentation was generated without review screenshots")
     print("For richer documentation, use adw_sdlc.py which includes all phases")
+    print(f"{'='*60}")
 
 
 if __name__ == "__main__":
